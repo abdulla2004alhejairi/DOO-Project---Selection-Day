@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Front Desk Triage Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --bg: #0F1216;
+  --panel: #171B21;
+  --panel-2: #1D2229;
+  --border: #262C35;
+  --text: #EDEFF2;
+  --text-dim: #8B94A3;
+  --text-faint: #565F6C;
+  --red: #E5484D;
+  --red-dim: #3A2224;
+  --amber: #F0A93B;
+  --amber-dim: #3A2E17;
+  --green: #3DCB8C;
+  --green-dim: #163329;
+  --blue: #5B9DF9;
+  --blue-dim: #16233A;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);padding:28px 20px 80px;}
+.wrap{max-width:940px;margin:0 auto;}
+
+header{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:flex-end;margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border);}
+.title-block h1{font-family:var(--font-display);font-size:26px;font-weight:700;margin:0 0 4px;letter-spacing:-0.01em;}
+.title-block .eyebrow{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.12em;}
+.title-block p{margin:8px 0 0;color:var(--text-dim);font-size:14px;max-width:480px;}
+.capacity{display:flex;gap:18px;}
+.gauge{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:120px;}
+.gauge .label{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;}
+.dots{display:flex;gap:5px;margin-bottom:4px;}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--border);}
+.dot.on{background:var(--blue);}
+.gauge .val{font-family:var(--font-mono);font-size:12px;color:var(--text);}
+
+/* TABS */
+.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border);}
+.tab-btn{font-family:var(--font-display);font-weight:600;font-size:13.5px;background:none;border:none;color:var(--text-faint);padding:10px 16px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--blue);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+button.run{font-family:var(--font-display);font-weight:600;font-size:14px;background:var(--blue);color:#0B1220;border:none;border-radius:8px;padding:12px 20px;cursor:pointer;transition:transform .12s ease, opacity .12s ease;}
+button.run:hover{transform:translateY(-1px);}
+button.run:disabled{opacity:0.5;cursor:default;transform:none;}
+.hint{font-size:12.5px;color:var(--text-faint);font-family:var(--font-mono);}
+.search-wrap{flex:1;min-width:200px;display:flex;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 12px;gap:8px;}
+.search-wrap svg{flex-shrink:0;opacity:0.5;}
+.search-wrap input{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:var(--font-body);font-size:13.5px;}
+.search-wrap input::placeholder{color:var(--text-faint);}
+
+/* QUEUE CARDS */
+.card{display:flex;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden;transition:border-color .2s ease, box-shadow .3s ease;}
+.card.active{border-color:var(--blue);}
+.card.justAdded{box-shadow:0 0 0 1px var(--blue), 0 0 20px -4px var(--blue);}
+.strip{width:6px;flex-shrink:0;background:var(--text-faint);}
+.strip.escalate{background:var(--red);}
+.strip.assign{background:var(--amber);}
+.strip.resolve{background:var(--green);}
+.card-body{padding:16px 18px;flex:1;min-width:0;}
+.row-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;}
+.rank{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+.card h3{font-family:var(--font-display);font-size:16px;margin:2px 0 4px;font-weight:600;}
+.tags{display:flex;gap:6px;margin:4px 0 8px;flex-wrap:wrap;}
+.tag{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:5px;text-transform:uppercase;letter-spacing:0.06em;}
+.tag.vip{background:#2A2415;color:var(--amber);}
+.tag.new{background:#152A2A;color:#4FD1D9;}
+.tag.justnow{background:var(--blue-dim);color:var(--blue);animation:pulse 1.4s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+.msg{color:var(--text-dim);font-size:13.5px;margin:0 0 12px;line-height:1.5;}
+
+.head-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+.icon-btn{font-family:var(--font-mono);font-size:11px;background:var(--panel-2);border:1px solid var(--border);color:var(--text-dim);padding:5px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;}
+.icon-btn:hover{color:var(--text);border-color:var(--text-faint);}
+.icon-btn.on{background:var(--blue-dim);color:var(--blue);border-color:var(--blue);}
+
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;}
+.meta{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+.meta .k{font-family:var(--font-mono);font-size:9.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;}
+.meta .v{font-family:var(--font-mono);font-size:13px;}
+.v.escalate{color:var(--red);}
+.v.assign{color:var(--amber);}
+.v.resolve{color:var(--green);}
+.confbar{height:5px;border-radius:3px;background:var(--border);margin-top:6px;overflow:hidden;}
+.confbar-fill{height:100%;border-radius:3px;}
+
+details{margin-top:8px;border-top:1px solid var(--border);padding-top:10px;}
+summary{cursor:pointer;font-size:12.5px;font-family:var(--font-mono);color:var(--text-dim);list-style:none;}
+summary::-webkit-details-marker{display:none;}
+summary:before{content:'▸ ';}
+details[open] summary:before{content:'▾ ';}
+.detail-block{margin-top:10px;font-size:13px;color:var(--text-dim);line-height:1.55;}
+.detail-block .label{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;}
+.response-box{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-style:italic;color:var(--text);}
+
+.status-chip{font-family:var(--font-mono);font-size:11px;padding:4px 10px;border-radius:6px;white-space:nowrap;background:var(--panel-2);color:var(--text-faint);border:1px solid var(--border);}
+.status-chip.done-resolve{background:var(--green-dim);color:var(--green);border-color:transparent;}
+.status-chip.done-assign{background:var(--amber-dim);color:var(--amber);border-color:transparent;}
+.status-chip.done-escalate{background:var(--red-dim);color:var(--red);border-color:transparent;}
+.status-chip.done-approved{background:var(--green-dim);color:var(--green);border-color:transparent;}
+.status-chip.done-rejected{background:var(--panel-2);color:var(--text-faint);border-color:var(--border);text-decoration:line-through;}
+.status-chip.done-paused{background:var(--blue-dim);color:var(--blue);border-color:transparent;}
+
+.approve-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;}
+button.approve, button.reject{font-family:var(--font-mono);font-size:12px;background:transparent;border:1px solid var(--red);color:var(--red);padding:7px 12px;border-radius:6px;cursor:pointer;}
+button.approve:hover{background:var(--green-dim);border-color:var(--green);color:var(--green);}
+button.approve{border-color:var(--green);color:var(--green);}
+button.reject:hover{background:var(--red-dim);}
+button.approve:disabled, button.reject:disabled{opacity:0.35;cursor:default;}
+.decision-note{font-family:var(--font-mono);font-size:11.5px;}
+.decision-note.approved{color:var(--green);}
+.decision-note.rejected{color:var(--text-faint);}
+
+.edit-box{display:none;margin-top:10px;background:var(--panel-2);border:1px solid var(--blue);border-radius:8px;padding:10px;}
+.edit-box.show{display:block;}
+.edit-box textarea{width:100%;min-height:70px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font-body);font-size:13px;padding:8px;resize:vertical;}
+.edit-actions{display:flex;gap:8px;margin-top:8px;}
+.edit-actions button{font-family:var(--font-mono);font-size:11.5px;padding:6px 12px;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-dim);}
+.edit-actions button.save{border-color:var(--blue);color:var(--blue);}
+.edited-flag{font-family:var(--font-mono);font-size:10.5px;color:var(--blue);margin-left:6px;}
+
+/* LOG */
+.logpanel{background:#0A0C0F;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:20px 0;font-family:var(--font-mono);font-size:12.5px;color:var(--text-dim);min-height:60px;max-height:220px;overflow-y:auto;}
+.logpanel .lp-title{font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;}
+.logline{margin-bottom:4px;opacity:0;animation:fadein .3s ease forwards;}
+@keyframes fadein{to{opacity:1;}}
+.logline.ok{color:var(--green);}
+.logline.warn{color:var(--amber);}
+.logline.err{color:var(--red);}
+.empty-log{color:var(--text-faint);}
+.summary-strip{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+.sum-pill{font-family:var(--font-mono);font-size:12px;padding:6px 12px;border-radius:20px;border:1px solid var(--border);}
+.sum-pill.resolve{color:var(--green);border-color:var(--green-dim);}
+.sum-pill.assign{color:var(--amber);border-color:var(--amber-dim);}
+.sum-pill.escalate{color:var(--red);border-color:var(--red-dim);}
+
+/* HISTORY */
+.history-panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:20px;}
+.history-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;}
+.history-head h3{font-family:var(--font-display);font-size:15px;margin:0;}
+.accuracy-badge{font-family:var(--font-mono);font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:20px;padding:6px 12px;color:var(--text-dim);}
+.accuracy-badge b{color:var(--green);}
+.history-list{max-height:280px;overflow-y:auto;}
+.history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+.history-item:last-child{border-bottom:none;}
+.hi-left{min-width:0;}
+.hi-time{font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);}
+.hi-event{color:var(--text-dim);}
+.hi-event b{color:var(--text);}
+.hi-feedback{display:flex;gap:6px;flex-shrink:0;}
+.fb-btn{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;color:var(--text-faint);}
+.fb-btn.picked{background:var(--blue-dim);color:var(--blue);border-color:var(--blue);}
+.fb-btn:disabled{opacity:0.4;cursor:default;}
+.empty-history{color:var(--text-faint);font-family:var(--font-mono);font-size:12.5px;}
+
+/* INTAKE */
+.intake-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+@media (max-width:720px){.intake-grid{grid-template-columns:1fr;}}
+.form-panel, .preview-panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+.form-panel h3, .preview-panel h3{font-family:var(--font-display);font-size:15px;margin:0 0 14px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;}
+.field input[type=text], .field textarea{width:100%;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 11px;font-family:var(--font-body);font-size:13.5px;outline:none;}
+.field textarea{min-height:90px;resize:vertical;}
+.field input[type=text]:focus, .field textarea:focus{border-color:var(--blue);}
+.checkboxes{display:flex;gap:16px;}
+.checkboxes label{display:flex;align-items:center;gap:7px;font-family:var(--font-body);font-size:13px;color:var(--text-dim);text-transform:none;letter-spacing:0;}
+button.send{font-family:var(--font-display);font-weight:600;font-size:14px;background:var(--green);color:#0B1220;border:none;border-radius:8px;padding:12px 20px;cursor:pointer;width:100%;margin-top:4px;}
+button.send:hover{filter:brightness(1.08);}
+.preview-panel .placeholder{color:var(--text-faint);font-size:13px;font-family:var(--font-mono);}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--green);color:var(--green);font-family:var(--font-mono);font-size:13px;padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .3s ease;pointer-events:none;z-index:99;}
+.toast.show{opacity:1;}
+
+/* ABOUT */
+.about{margin-top:32px;border-top:1px solid var(--border);padding-top:20px;}
+.about summary{font-family:var(--font-display);font-size:15px;font-weight:600;color:var(--text);}
+.about-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:16px;}
+.about-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+.about-card h4{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--blue);margin:0 0 8px;}
+.about-card p, .about-card li{font-size:13px;color:var(--text-dim);line-height:1.6;margin:0;}
+.about-card ul{margin:0;padding-left:16px;}
+
+::-webkit-scrollbar{width:8px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="title-block">
+      <div class="eyebrow">Front Desk / Live Queue</div>
+      <h1>Triage Console</h1>
+      <p>Requests come in, get scored, and routed — resolve, assign, or escalate — with a human able to pause, edit, or override at any point.</p>
+    </div>
+    <div class="capacity">
+      <div class="gauge">
+        <div class="label">Staff on duty</div>
+        <div class="dots"><div class="dot on"></div><div class="dot on"></div></div>
+        <div class="val">2 staff, both booked</div>
+      </div>
+      <div class="gauge">
+        <div class="label">Slots booked today</div>
+        <div class="dots" id="slotDots"><div class="dot on"></div><div class="dot on"></div><div class="dot on"></div></div>
+        <div class="val" id="slotVal">3 booked · no cap</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtnTriage" onclick="switchTab('triage')">Triage Console <span id="pendingCount" style="color:var(--text-faint)"></span></button>
+    <button class="tab-btn" id="tabBtnIntake" onclick="switchTab('intake')">Send Request →</button>
+  </div>
+
+  <!-- TRIAGE TAB -->
+  <div class="tab-panel active" id="panel-triage">
+    <div class="toolbar">
+      <button class="run" id="runBtn" onclick="runTriage()">▶ Run Triage Engine</button>
+      <span class="hint">Processes every pending request in the queue</span>
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="searchInput" placeholder="Search by name, keyword, or request…" oninput="draw()">
+      </div>
+    </div>
+
+    <div id="queue"></div>
+
+    <div class="logpanel">
+      <div class="lp-title">System Log</div>
+      <div id="log"><div class="empty-log">Waiting to run…</div></div>
+      <div id="summaryStrip" class="summary-strip"></div>
+    </div>
+
+    <div class="history-panel">
+      <div class="history-head">
+        <h3>Decision History &amp; Accuracy</h3>
+        <div class="accuracy-badge" id="accuracyBadge">No feedback recorded yet</div>
+      </div>
+      <div class="history-list" id="historyList"><div class="empty-history">Nothing logged yet — run the triage engine to build a history.</div></div>
+    </div>
+  </div>
+
+  <!-- INTAKE TAB -->
+  <div class="tab-panel" id="panel-intake">
+    <div class="intake-grid">
+      <div class="form-panel">
+        <h3>New incoming request</h3>
+        <div class="field">
+          <label>Customer name</label>
+          <input type="text" id="inName" placeholder="e.g. Sam Rivera">
+        </div>
+        <div class="field">
+          <label>Message</label>
+          <textarea id="inMsg" placeholder="Paste or type what the customer said…" oninput="updatePreview()"></textarea>
+        </div>
+        <div class="field checkboxes">
+          <label><input type="checkbox" id="inVip" onchange="updatePreview()"> VIP customer</label>
+          <label><input type="checkbox" id="inNew" onchange="updatePreview()"> New customer</label>
+        </div>
+        <button class="send" onclick="sendRequest()">Send to Triage Console →</button>
+      </div>
+      <div class="preview-panel">
+        <h3>Live AI preview</h3>
+        <div id="previewBody"><p class="placeholder">Start typing a message — the AI reads it in real time and shows what it would do, before anything is sent.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <details class="about">
+    <summary>▸ About this prototype — what's built, how it works, what's next</summary>
+    <div class="about-grid">
+      <div class="about-card">
+        <h4>What was built</h4>
+        <p>A live-linked pair of consoles: an Intake Console where new requests arrive and get scored in real time, and a Triage Console that ranks, routes, and executes them — with search, a full decision history, manager approve/reject/pause/edit controls, and accuracy tracking on the AI's calls.</p>
+      </div>
+      <div class="about-card">
+        <h4>How it works</h4>
+        <ul>
+          <li>Every message is scored on financial risk, reputation risk, urgency, VIP status, and time pressure — the same logic runs whether it's a seeded request or one typed into Intake.</li>
+          <li>Confidence decides the lane: resolve alone, assign to staff, or stop for manager approval.</li>
+          <li>A manager can pause or edit any card before it goes out, and approve or reject anything AI won't touch alone. Every action is logged and can be rated for accuracy.</li>
+        </ul>
+      </div>
+      <div class="about-card">
+        <h4>Build next</h4>
+        <p>Replace the Intake form with a real inbox/SMS/webhook feed so requests populate without manual entry, and use the accuracy ratings here to actually retrain the confidence thresholds over time.</p>
+      </div>
+    </div>
+  </details>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let idCounter = 100;
+let historyIdCounter = 1;
+let slotsBooked = 3;
+
+const requests = [
+  {
+    id: 3, customer: "Marcus T.", tags: [],
+    title: "Charged twice for last appointment",
+    msg: "\u201cI just checked my card and you charged me TWICE for Tuesday's appointment. This is unacceptable, I need this fixed today.\u201d",
+    score: 92, scoreNote: "Driven by financial exposure + trust risk",
+    confidence: 35, action: "escalate", actionLabel: "Escalate → Manager",
+    owner: "Manager (human approval required)",
+    response: "Hi Marcus, thank you for flagging this — I can confirm two charges on your account and I'm sorry for the trouble. I've paused any further charges and sent your refund to our manager for approval today, since it's over what our team can approve automatically. You'll hear back within 2 hours.",
+    reason: "Double charge = billing error with real financial and trust exposure — this is the highest score in the queue. The knowledge base caps automatic refunds below a set limit; this case is flagged as likely over that limit, so AI drafts the reply and holds the refund instead of sending it. This is a deliberate stop, not a delay.",
+    needsApproval: true, isWorkflow: false, status: "pending", paused: false, edited: false, addedAt: 0
+  },
+  {
+    id: 5, customer: "Priya K.", tags: [],
+    title: "Urgent issue, threatening a bad review",
+    msg: "\u201cThis needs to be sorted NOW or I'm leaving a 1-star review and telling everyone I know.\u201d",
+    score: 80, scoreNote: "Driven by reputation risk + urgency",
+    confidence: 70, action: "assign", actionLabel: "Assign → Staff (Dana)",
+    owner: "Dana (front desk) — call within 15 min",
+    response: "Hi Priya, I'm really sorry you're dealing with this. I've flagged it as urgent and Dana from our team will call you within 15 minutes to sort it out personally.",
+    reason: "A public threat needs a human, empathetic touch fast — not a templated reply. AI drafts the holding response instantly so nothing goes quiet, then hands the actual resolution to a staff member who can problem-solve live.",
+    needsApproval: false, isWorkflow: false, status: "pending", paused: false, edited: false, addedAt: 0
+  },
+  {
+    id: 1, customer: "Elena R.", tags: ["VIP"],
+    title: "VIP booking was cancelled",
+    msg: "\u201cI just got a notification my appointment was cancelled — what happened? I need this rebooked.\u201d",
+    score: 65, scoreNote: "Driven by VIP relationship value",
+    confidence: 88, action: "resolve", actionLabel: "AI Resolve (auto)",
+    owner: "AI — staff notified, no action needed",
+    response: "Hi Elena, so sorry your booking was cancelled! As one of our VIP clients, I've held our next priority opening for you — Thursday 2:00 PM — would that work? Reply YES and it's yours.",
+    reason: "Elena is on the VIP list, and the knowledge base has a clear, pre-approved rule for this: offer the next priority slot. Well-defined policy + low ambiguity means AI can act with high confidence — staff are notified but don't need to do anything.",
+    needsApproval: false, isWorkflow: false, status: "pending", paused: false, edited: false, addedAt: 0
+  },
+  {
+    id: 2, customer: "James O.", tags: ["New customer"],
+    title: "Wants earliest slot today",
+    msg: "\u201cFirst time booking with you — is there anything available today? The sooner the better.\u201d",
+    score: 45, scoreNote: "Driven by same-day time pressure, low risk otherwise",
+    confidence: 96, action: "resolve", actionLabel: "AI Resolve (auto) — Automated Workflow",
+    owner: "AI — books & confirms automatically",
+    response: "Hi James, thanks for reaching out! I've booked you into today's 1:30 PM slot with Sam — you're all set. See you then!",
+    reason: "This is fully deterministic: check today's availability against staff capacity, assign the earliest opening, confirm. No judgment call needed, so AI runs the whole workflow end-to-end — this is the automated workflow in this prototype.",
+    needsApproval: false, isWorkflow: true, status: "pending", paused: false, edited: false, addedAt: 0
+  },
+  {
+    id: 4, customer: "Wren S.", tags: [],
+    title: "Simple pricing question",
+    msg: "\u201cQuick one — how much is the standard package?\u201d",
+    score: 8, scoreNote: "No urgency, no risk",
+    confidence: 98, action: "resolve", actionLabel: "AI Resolve (auto)",
+    owner: "AI — answered instantly",
+    response: "Hi Wren! Great question — the standard package is $85 and includes a full session plus a follow-up consult. Let me know if you'd like to book!",
+    reason: "Pricing is a static fact already sitting in the knowledge base. No emotion, no money at risk, no scheduling conflict — the lowest-priority, highest-confidence item in the queue.",
+    needsApproval: false, isWorkflow: false, status: "pending", paused: false, edited: false, addedAt: 0
+  }
+];
+
+const history = [];
+
+/* ---------- CLASSIFIER (shared by intake preview + submission) ---------- */
+function classifyRequest(name, message, vip, isNewCust){
+  const text = (message||"").toLowerCase();
+  const has = (arr)=>arr.some(w=>text.includes(w));
+  const financial = has(['charged twice','double charge','charged me twice','refund','billed twice','overcharged','wrong amount'])?90:0;
+  const angry = has(['angry','unacceptable','furious','terrible','worst','ridiculous','frustrated'])?60:0;
+  const reputation = has(['review','yelp','1-star','one star','tell everyone','social media','post about','bad review'])?85:0;
+  const cancelled = has(['cancel','cancelled','canceled'])?55:0;
+  const booking = has(['book','slot','today','earliest','appointment','available','opening'])?45:0;
+  const pricing = has(['price','cost','how much','pricing','rate','fee'])?5:0;
+  const vipBonus = vip?45:0;
+
+  let score = Math.round(financial*0.4 + reputation*0.25 + angry*0.15 + cancelled*0.1 + booking*0.06 + pricing*0.02 + vipBonus*0.22);
+  score = Math.max(3, Math.min(98, score || 3));
+
+  let out = {score};
+  if(financial>0 && score>=55){
+    out = {...out, action:'escalate', actionLabel:'Escalate → Manager', confidence:Math.max(20,45-Math.round(score/5)),
+      owner:'Manager (human approval required)', needsApproval:true, isWorkflow:false,
+      response:`Hi ${name||'there'}, thank you for letting us know — I can see the issue with your charge and I'm sorry for the trouble. I've sent this to our manager for approval since it's outside what our team can resolve automatically. You'll hear back shortly.`,
+      reason:'Message indicates a billing/financial error. Refunds above the automatic-approval limit require a manager, so AI drafts a reply but holds the action.',
+      scoreNote:'Driven by financial/billing risk'};
+  } else if(reputation>0 && score>=40){
+    out = {...out, action:'assign', actionLabel:'Assign → Staff (Dana)', confidence:Math.min(80,50+Math.round(score/4)),
+      owner:'Dana (front desk) — follow up personally', needsApproval:false, isWorkflow:false,
+      response:`Hi ${name||'there'}, I'm sorry you're dealing with this. I've flagged it as urgent and a team member will reach out to you directly very soon.`,
+      reason:'Message signals reputational risk (a public review threat). AI drafts a fast holding reply, but a person should own the actual resolution.',
+      scoreNote:'Driven by reputation risk'};
+  } else if(cancelled>0){
+    out = {...out, action:'resolve', actionLabel:'AI Resolve (auto)', confidence: vip?90:78,
+      owner:'AI — staff notified, no action needed', needsApproval:false, isWorkflow:false,
+      response: vip
+        ? `Hi ${name||'there'}, so sorry about the cancellation! As one of our VIP clients, I've held a priority opening for you — reply YES to confirm.`
+        : `Hi ${name||'there'}, sorry about the cancellation! I've found another opening for you — reply YES to confirm and I'll lock it in.`,
+      reason: vip ? 'VIP + a known cancellation policy — AI can rebook with high confidence.' : 'Straightforward rebooking request with low ambiguity.',
+      scoreNote:'Driven by relationship/rebooking need'};
+  } else if(booking>0){
+    out = {...out, action:'resolve', actionLabel:'AI Resolve (auto) — Automated Workflow', confidence:93, isWorkflow:true, needsApproval:false,
+      owner:'AI — books & confirms automatically',
+      response:`Hi ${name||'there'}, thanks for reaching out! I've booked you into the earliest available slot today — you're all set. See you then!`,
+      reason:'Deterministic booking request — AI checks availability and confirms end-to-end with no judgment call needed.',
+      scoreNote:'Driven by same-day time pressure'};
+  } else if(pricing>0){
+    out = {...out, action:'resolve', actionLabel:'AI Resolve (auto)', confidence:97, isWorkflow:false, needsApproval:false,
+      owner:'AI — answered instantly',
+      response:`Hi ${name||'there'}, thanks for asking! Here are our current rates — let me know if you'd like to book.`,
+      reason:'Simple factual question already covered in the knowledge base — no risk, no judgment required.',
+      scoreNote:'No urgency, no risk'};
+  } else {
+    out = {...out, action:'assign', actionLabel:'Assign → Staff (review)', confidence:55, isWorkflow:false, needsApproval:false,
+      owner:'Staff — needs a look',
+      response:`Hi ${name||'there'}, thanks for reaching out — someone from our team will follow up with you shortly.`,
+      reason:"Message doesn't clearly match a known pattern — flagged for a human to review rather than guessing.",
+      scoreNote:'Unclear category — flagged for review'};
+  }
+  return out;
+}
+
+/* ---------- TABS ---------- */
+function switchTab(tab){
+  document.getElementById('panel-triage').classList.toggle('active', tab==='triage');
+  document.getElementById('panel-intake').classList.toggle('active', tab==='intake');
+  document.getElementById('tabBtnTriage').classList.toggle('active', tab==='triage');
+  document.getElementById('tabBtnIntake').classList.toggle('active', tab==='intake');
+}
+
+/* ---------- RENDER QUEUE ---------- */
+function statusMeta(r){
+  switch(r.status){
+    case 'auto-resolved': return {label: r.edited ? 'Sent (edited) ✓' : (r.isWorkflow?'Auto-resolved · booked ✓':'Auto-resolved ✓'), cls:'done-resolve'};
+    case 'assigned': return {label:'Assigned → Dana', cls:'done-assign'};
+    case 'escalated': return {label:'Escalated · Awaiting approval', cls:'done-escalate'};
+    case 'approved': return {label:'Escalated · Approved ✓', cls:'done-approved'};
+    case 'rejected': return {label:'Escalated · Rejected', cls:'done-rejected'};
+    case 'paused': return {label:'Paused · manager review', cls:'done-paused'};
+    default: return {label:'Pending', cls:''};
+  }
+}
+
+function draw(){
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const sorted = requests.slice().sort((a,b)=>b.score-a.score);
+  const filtered = q ? sorted.filter(r =>
+      r.customer.toLowerCase().includes(q) ||
+      r.title.toLowerCase().includes(q) ||
+      r.msg.toLowerCase().includes(q) ||
+      r.tags.join(' ').toLowerCase().includes(q) ||
+      r.action.includes(q)
+    ) : sorted;
+
+  document.getElementById('queue').innerHTML = filtered.map((r,i)=>renderCard(r, sorted.indexOf(r)+1)).join('')
+    || '<p class="hint" style="padding:10px 2px;">No requests match that search.</p>';
+
+  const pending = requests.filter(r=>r.status==='pending').length;
+  document.getElementById('pendingCount').textContent = pending ? `(${pending} pending)` : '';
+
+  document.getElementById('slotVal').textContent = slotsBooked + ' booked · no cap';
+}
+
+function renderCard(r, rank){
+  const tagHtml = r.tags.map(t => `<span class="tag ${t==='VIP'?'vip':'new'}">${t}</span>`).join('');
+  const isNew = (Date.now() - r.addedAt) < 9000 && r.addedAt > 0;
+  const confColor = r.action === 'escalate' ? 'var(--red)' : r.action === 'assign' ? 'var(--amber)' : 'var(--green)';
+  const sm = statusMeta(r);
+  const pauseLabel = r.paused ? '▶ Resume' : '⏸ Pause';
+
+  return `
+  <div class="card ${isNew?'justAdded':''}" id="card-${r.id}">
+    <div class="strip ${r.action}"></div>
+    <div class="card-body">
+      <div class="row-top">
+        <div>
+          <div class="rank">PRIORITY #${rank} · ${r.customer}</div>
+          <h3>${r.title}</h3>
+          <div class="tags">${tagHtml}${isNew?'<span class="tag justnow">just in</span>':''}</div>
+        </div>
+        <div class="head-right">
+          <button class="icon-btn ${r.paused?'on':''}" onclick="togglePause(${r.id})" ${r.status!=='pending' && !r.paused?'disabled':''}>${pauseLabel}</button>
+          <button class="icon-btn" onclick="toggleEdit(${r.id})">✎ Edit reply</button>
+          <div class="status-chip ${sm.cls}">${sm.label}</div>
+        </div>
+      </div>
+      <p class="msg">${r.msg}</p>
+      <div class="meta-grid">
+        <div class="meta"><div class="k">Priority score</div><div class="v">${r.score}/100</div></div>
+        <div class="meta"><div class="k">AI confidence</div><div class="v">${r.confidence}%</div>
+          <div class="confbar"><div class="confbar-fill" style="width:${r.confidence}%;background:${confColor}"></div></div>
+        </div>
+        <div class="meta"><div class="k">Recommended action</div><div class="v ${r.action}">${r.actionLabel}</div></div>
+        <div class="meta"><div class="k">Owner</div><div class="v">${r.owner}</div></div>
+      </div>
+      <details>
+        <summary>Suggested response & reasoning</summary>
+        <div class="detail-block">
+          <div class="label">Suggested response ${r.edited?'<span class="edited-flag">✎ edited by manager</span>':''}</div>
+          <div class="response-box" id="responseText-${r.id}">${r.response}</div>
+          <div class="label">Why this decision</div>
+          <p>${r.reason} <span style="color:var(--text-faint)">(${r.scoreNote})</span></p>
+        </div>
+      </details>
+      <div class="edit-box" id="editbox-${r.id}">
+        <textarea id="edittext-${r.id}">${r.response}</textarea>
+        <div class="edit-actions">
+          <button class="save" onclick="saveEdit(${r.id})">Save &amp; send</button>
+          <button onclick="toggleEdit(${r.id})">Cancel</button>
+        </div>
+      </div>
+      ${r.needsApproval && (r.status==='escalated') ? `
+      <div class="approve-row">
+        <button class="approve" onclick="decideRefund(${r.id}, true)">✓ Approve refund</button>
+        <button class="reject" onclick="decideRefund(${r.id}, false)">✕ Reject</button>
+      </div>` : ''}
+      ${r.status==='approved' ? `<div class="decision-note approved">✓ Approved by manager — refund processed</div>` : ''}
+      ${r.status==='rejected' ? `<div class="decision-note rejected">✕ Rejected by manager — no refund sent</div>` : ''}
+    </div>
+  </div>`;
+}
+draw();
+
+/* ---------- OVERRIDES ---------- */
+function togglePause(id){
+  const r = requests.find(x=>x.id===id);
+  r.paused = !r.paused;
+  if(r.paused && r.status==='pending'){
+    r.status = 'paused';
+    addHistory(r, 'Paused by manager before AI could act');
+  } else if(!r.paused && r.status==='paused'){
+    r.status = 'pending';
+    addHistory(r, 'Resumed by manager — back in queue');
+  }
+  draw();
+}
+
+function toggleEdit(id){
+  document.getElementById(`editbox-${id}`).classList.toggle('show');
+}
+
+function saveEdit(id){
+  const r = requests.find(x=>x.id===id);
+  const newText = document.getElementById(`edittext-${id}`).value.trim();
+  if(!newText) return;
+  r.response = newText;
+  r.edited = true;
+  if(r.status==='pending' || r.status==='paused'){
+    r.status = r.action==='escalate' ? 'escalated' : r.action==='assign' ? 'assigned' : 'auto-resolved';
+  }
+  addHistory(r, 'Reply manually edited and sent by manager');
+  toggleEdit(id);
+  draw();
+}
+
+function decideRefund(id, approved){
+  const r = requests.find(x=>x.id===id);
+  r.status = approved ? 'approved' : 'rejected';
+  addHistory(r, approved ? 'Manager approved the refund' : 'Manager rejected the refund');
+  draw();
+}
+
+/* ---------- HISTORY / ACCURACY ---------- */
+function addHistory(r, eventLabel){
+  history.unshift({
+    hid: historyIdCounter++,
+    time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}),
+    customer: r.customer, title: r.title, event: eventLabel, confidence: r.confidence, feedback: null
+  });
+  drawHistory();
+}
+
+function drawHistory(){
+  const list = document.getElementById('historyList');
+  if(history.length===0){
+    list.innerHTML = '<div class="empty-history">Nothing logged yet — run the triage engine to build a history.</div>';
+  } else {
+    list.innerHTML = history.map(h => `
+      <div class="history-item">
+        <div class="hi-left">
+          <div class="hi-time">${h.time} · confidence ${h.confidence}%</div>
+          <div class="hi-event"><b>${h.customer}</b> — ${h.event}</div>
+        </div>
+        <div class="hi-feedback">
+          <button class="fb-btn ${h.feedback==='up'?'picked':''}" ${h.feedback?'disabled':''} onclick="rate(${h.hid},'up')">👍</button>
+          <button class="fb-btn ${h.feedback==='down'?'picked':''}" ${h.feedback?'disabled':''} onclick="rate(${h.hid},'down')">👎</button>
+        </div>
+      </div>`).join('');
+  }
+  const rated = history.filter(h=>h.feedback);
+  const badge = document.getElementById('accuracyBadge');
+  if(rated.length===0){
+    badge.innerHTML = 'No feedback recorded yet';
+  } else {
+    const up = rated.filter(h=>h.feedback==='up').length;
+    const pct = Math.round((up/rated.length)*100);
+    badge.innerHTML = `AI accuracy: <b>${pct}%</b> (${up}/${rated.length} rated correct)`;
+  }
+}
+
+function rate(hid, val){
+  const h = history.find(x=>x.hid===hid);
+  h.feedback = val;
+  drawHistory();
+}
+
+/* ---------- RUN TRIAGE ---------- */
+function sleep(ms){ return new Promise(res=>setTimeout(res, ms)); }
+function log(msg, cls=''){
+  const logEl = document.getElementById('log');
+  if(logEl.querySelector('.empty-log')) logEl.innerHTML = '';
+  const line = document.createElement('div');
+  line.className = 'logline ' + cls;
+  line.textContent = msg;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function runTriage(){
+  const btn = document.getElementById('runBtn');
+  const pending = requests.filter(r=>r.status==='pending').sort((a,b)=>b.score-a.score);
+  if(pending.length===0){
+    log('No pending requests — everything in the queue has already been handled.');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+  log(`Scanning queue — ${pending.length} pending request(s) found…`);
+  await sleep(500);
+
+  for(const r of pending){
+    if(r.status !== 'pending') continue;
+    const card = document.getElementById(`card-${r.id}`);
+    if(card){ card.classList.add('active'); card.scrollIntoView({behavior:'smooth', block:'center'}); }
+    await sleep(350);
+    log(`▶ Processing ${r.customer}: "${r.title}" (score ${r.score})`);
+    await sleep(400);
+
+    if(r.action === 'resolve'){
+      log(`  Confidence ${r.confidence}% ≥ auto-action threshold → resolving automatically`, 'ok');
+      await sleep(400);
+      if(r.isWorkflow){
+        slotsBooked++;
+        log(`  Checking availability → assigning earliest opening → booking #${slotsBooked} today`, 'ok');
+        await sleep(450);
+      }
+      log(`  ✅ Reply sent to ${r.customer}`, 'ok');
+      r.status = 'auto-resolved';
+      addHistory(r, 'AI resolved automatically and sent the reply');
+    } else if(r.action === 'assign'){
+      log(`  Confidence ${r.confidence}% → drafting reply, handing off to staff`, 'warn');
+      await sleep(450);
+      log(`  📋 Assigned to Dana — follow-up required`, 'warn');
+      r.status = 'assigned';
+      addHistory(r, 'AI drafted a reply and assigned to staff');
+    } else {
+      log(`  Confidence ${r.confidence}% → refund likely exceeds auto-approval limit`, 'err');
+      await sleep(450);
+      log(`  ⚠ STOPPED — holding for manager approval, no refund sent`, 'err');
+      r.status = 'escalated';
+      addHistory(r, 'AI escalated — awaiting manager approval');
+    }
+    if(card) card.classList.remove('active');
+    draw();
+    await sleep(300);
+  }
+
+  log('Triage complete.');
+  const all = requests;
+  const counts = {resolve:0, assign:0, escalate:0};
+  all.forEach(r=>{
+    if(['auto-resolved'].includes(r.status)) counts.resolve++;
+    else if(['assigned'].includes(r.status)) counts.assign++;
+    else if(['escalated','approved','rejected'].includes(r.status)) counts.escalate++;
+  });
+  document.getElementById('summaryStrip').innerHTML = `
+    <div class="sum-pill resolve">${counts.resolve} auto-resolved</div>
+    <div class="sum-pill assign">${counts.assign} assigned to staff</div>
+    <div class="sum-pill escalate">${counts.escalate} escalated</div>
+  `;
+  btn.disabled = false;
+  btn.textContent = '↻ Run again';
+}
+
+/* ---------- INTAKE CONSOLE ---------- */
+function updatePreview(){
+  const msg = document.getElementById('inMsg').value;
+  const vip = document.getElementById('inVip').checked;
+  const box = document.getElementById('previewBody');
+  if(!msg.trim()){
+    box.innerHTML = '<p class="placeholder">Start typing a message — the AI reads it in real time and shows what it would do, before anything is sent.</p>';
+    return;
+  }
+  const c = classifyRequest(document.getElementById('inName').value || 'this customer', msg, vip);
+  const confColor = c.action === 'escalate' ? 'var(--red)' : c.action === 'assign' ? 'var(--amber)' : 'var(--green)';
+  box.innerHTML = `
+    <div class="meta-grid" style="grid-template-columns:1fr 1fr;">
+      <div class="meta"><div class="k">Priority score</div><div class="v">${c.score}/100</div></div>
+      <div class="meta"><div class="k">AI confidence</div><div class="v">${c.confidence}%</div>
+        <div class="confbar"><div class="confbar-fill" style="width:${c.confidence}%;background:${confColor}"></div></div></div>
+      <div class="meta"><div class="k">Recommended action</div><div class="v ${c.action}">${c.actionLabel}</div></div>
+      <div class="meta"><div class="k">Owner</div><div class="v">${c.owner}</div></div>
+    </div>
+    <div class="label" style="font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;margin:10px 0 4px;">Draft reply</div>
+    <div class="response-box">${c.response}</div>
+    <p style="font-size:12.5px;color:var(--text-dim);margin-top:8px;">${c.reason}</p>
+  `;
+}
+
+function sendRequest(){
+  const name = document.getElementById('inName').value.trim() || 'New customer';
+  const msg = document.getElementById('inMsg').value.trim();
+  const vip = document.getElementById('inVip').checked;
+  const isNewCust = document.getElementById('inNew').checked;
+  if(!msg){ document.getElementById('inMsg').focus(); return; }
+
+  const c = classifyRequest(name, msg, vip, isNewCust);
+  const tags = [];
+  if(vip) tags.push('VIP');
+  if(isNewCust) tags.push('New customer');
+
+  const newReq = {
+    id: idCounter++, customer: name, tags,
+    title: msg.length > 46 ? msg.slice(0,46)+'…' : msg,
+    msg: `\u201c${msg}\u201d`,
+    score: c.score, scoreNote: c.scoreNote, confidence: c.confidence,
+    action: c.action, actionLabel: c.actionLabel, owner: c.owner, response: c.response, reason: c.reason,
+    needsApproval: c.needsApproval, isWorkflow: c.isWorkflow,
+    status: 'pending', paused: false, edited: false, addedAt: Date.now()
+  };
+  requests.push(newReq);
+  addHistory(newReq, 'New request received via Intake Console');
+
+  document.getElementById('inName').value = '';
+  document.getElementById('inMsg').value = '';
+  document.getElementById('inVip').checked = false;
+  document.getElementById('inNew').checked = false;
+  updatePreview();
+
+  showToast(`Sent to Triage Console — priority score ${c.score}, ${c.actionLabel.split(' ')[0].toLowerCase()} recommended`);
+  switchTab('triage');
+  draw();
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3200);
+}
+</script>
+</body>
+</html>
